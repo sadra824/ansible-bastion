@@ -1,0 +1,6 @@
+---
+- name: Install Kubernetes and GitOps tools
+  ansible.builtin.import_role:
+    name: binary_tools
+  vars:
+    binary_tools_catalog: "{{ kubernetes_tools_catalog | selectattr('name', 'in', bastion_kubernetes_tools) | list }}"

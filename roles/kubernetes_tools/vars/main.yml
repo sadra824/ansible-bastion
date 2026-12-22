@@ -1,0 +1,102 @@
+---
+# Where each project publishes its releases. Field reference:
+# roles/binary_tools/meta/argument_specs.yml
+kubernetes_tools_catalog:
+  - name: kubectl
+    version: "{{ bastion_kubectl_version }}"
+    latest_url: "{{ bastion_kubernetes_release_url }}/release/stable.txt"
+    latest_format: text
+    url: "{{ bastion_kubernetes_release_url }}/release/v{version}/bin/linux/{arch}/kubectl"
+    checksum_url: "{{ bastion_kubernetes_release_url }}/release/v{version}/bin/linux/{arch}/kubectl.sha256"
+    checksum_format: bare
+    binaries:
+      - name: kubectl
+    version_args: [version, --client]
+    completion_args: [completion, bash]
+
+  - name: helm
+    version: "{{ bastion_helm_version }}"
+    latest_url: "{{ bastion_github_url }}/helm/helm/releases/latest"
+    url: "{{ bastion_helm_release_url }}/helm-v{version}-linux-{arch}.tar.gz"
+    checksum_url: "{{ bastion_helm_release_url }}/helm-v{version}-linux-{arch}.tar.gz.sha256sum"
+    binaries:
+      - name: helm
+        archive_path: linux-{arch}/helm
+    version_args: [version, --short]
+    completion_args: [completion, bash]
+
+  - name: helmfile
+    version: "{{ bastion_helmfile_version }}"
+    latest_url: "{{ bastion_github_url }}/helmfile/helmfile/releases/latest"
+    url: "{{ bastion_github_url }}/helmfile/helmfile/releases/download/v{version}/helmfile_{version}_linux_{arch}.tar.gz"
+    checksum_url: "{{ bastion_github_url }}/helmfile/helmfile/releases/download/v{version}/helmfile_{version}_checksums.txt"
+    binaries:
+      - name: helmfile
+        archive_path: helmfile
+    version_args: [--version]
+    completion_args: [completion, bash]
+
+  - name: cilium
+    version: "{{ bastion_cilium_version }}"
+    latest_url: "{{ bastion_github_url }}/cilium/cilium-cli/releases/latest"
+    url: "{{ bastion_github_url }}/cilium/cilium-cli/releases/download/v{version}/cilium-linux-{arch}.tar.gz"
+    checksum_url: "{{ bastion_github_url }}/cilium/cilium-cli/releases/download/v{version}/cilium-linux-{arch}.tar.gz.sha256sum"
+    binaries:
+      - name: cilium
+        archive_path: cilium
+    version_args: [version, --client]
+    completion_args: [completion, bash]
+
+  - name: argocd
+    version: "{{ bastion_argocd_version }}"
+    latest_url: "{{ bastion_github_url }}/argoproj/argo-cd/releases/latest"
+    url: "{{ bastion_github_url }}/argoproj/argo-cd/releases/download/v{version}/argocd-linux-{arch}"
+    checksum_url: "{{ bastion_github_url }}/argoproj/argo-cd/releases/download/v{version}/cli_checksums.txt"
+    binaries:
+      - name: argocd
+    version_args: [version, --client, --short]
+    completion_args: [completion, bash]
+
+  - name: k9s
+    version: "{{ bastion_k9s_version }}"
+    latest_url: "{{ bastion_github_url }}/derailed/k9s/releases/latest"
+    url: "{{ bastion_github_url }}/derailed/k9s/releases/download/v{version}/k9s_Linux_{arch}.tar.gz"
+    checksum_url: "{{ bastion_github_url }}/derailed/k9s/releases/download/v{version}/checksums.sha256"
+    binaries:
+      - name: k9s
+        archive_path: k9s
+    version_args: [version, --short]
+    completion_args: [completion, bash]
+
+  - name: stern
+    version: "{{ bastion_stern_version }}"
+    latest_url: "{{ bastion_github_url }}/stern/stern/releases/latest"
+    url: "{{ bastion_github_url }}/stern/stern/releases/download/v{version}/stern_{version}_linux_{arch}.tar.gz"
+    checksum_url: "{{ bastion_github_url }}/stern/stern/releases/download/v{version}/checksums.txt"
+    binaries:
+      - name: stern
+        archive_path: stern
+    version_args: [--version]
+    completion_args: [--completion, bash]
+
+  - name: kubectx
+    version: "{{ bastion_kubectx_version }}"
+    latest_url: "{{ bastion_github_url }}/ahmetb/kubectx/releases/latest"
+    url: "{{ bastion_github_url }}/ahmetb/kubectx/releases/download/v{version}/kubectx_v{version}_linux_{arch}.tar.gz"
+    checksum_url: "{{ bastion_github_url }}/ahmetb/kubectx/releases/download/v{version}/checksums.txt"
+    arch_names: {amd64: x86_64}
+    binaries:
+      - name: kubectx
+        archive_path: kubectx
+    version_args: [--version]
+
+  - name: kubens
+    version: "{{ bastion_kubens_version }}"
+    latest_url: "{{ bastion_github_url }}/ahmetb/kubectx/releases/latest"
+    url: "{{ bastion_github_url }}/ahmetb/kubectx/releases/download/v{version}/kubens_v{version}_linux_{arch}.tar.gz"
+    checksum_url: "{{ bastion_github_url }}/ahmetb/kubectx/releases/download/v{version}/checksums.txt"
+    arch_names: {amd64: x86_64}
+    binaries:
+      - name: kubens
+        archive_path: kubens
+    version_args: [--version]

@@ -1,0 +1,11 @@
+{{ ansible_managed | comment }}
+# System-wide defaults. Personal settings go in ~/.tmux.conf.
+set -g default-shell /bin/bash
+set -g default-terminal "tmux-256color"
+set -g history-limit {{ bastion_tmux_history_limit }}
+set -g mouse {{ bastion_tmux_mouse | bool | ternary('on', 'off') }}
+set -g base-index 1
+setw -g pane-base-index 1
+set -g renumber-windows on
+set -sg escape-time 10
+set -g status-right "#H  %Y-%m-%d %H:%M"

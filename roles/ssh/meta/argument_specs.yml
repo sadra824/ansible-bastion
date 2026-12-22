@@ -1,0 +1,49 @@
+---
+argument_specs:
+  main:
+    short_description: Harden the OpenSSH server
+    options:
+      bastion_ssh_port:
+        type: int
+      bastion_ssh_listen_addresses:
+        type: list
+        elements: str
+      bastion_ssh_restrict_users:
+        type: bool
+      bastion_users:
+        description: Only the usernames are used here; the users role validates the rest.
+        type: list
+        elements: dict
+      bastion_ssh_extra_allowed_users:
+        type: list
+        elements: str
+      bastion_ssh_max_auth_tries:
+        type: int
+      bastion_ssh_login_grace_time:
+        type: int
+      bastion_ssh_max_sessions:
+        type: int
+      bastion_ssh_max_startups:
+        type: str
+      bastion_ssh_client_alive_interval:
+        type: int
+      bastion_ssh_client_alive_count_max:
+        type: int
+      bastion_ssh_allow_tcp_forwarding:
+        type: str
+        choices: ["yes", "no", local, remote]
+      bastion_ssh_allow_agent_forwarding:
+        type: bool
+      bastion_ssh_kex_algorithms:
+        type: list
+        elements: str
+      bastion_ssh_ciphers:
+        type: list
+        elements: str
+      bastion_ssh_macs:
+        type: list
+        elements: str
+      bastion_ssh_required_rsa_size:
+        type: int
+      bastion_ssh_verify_timeout:
+        type: int

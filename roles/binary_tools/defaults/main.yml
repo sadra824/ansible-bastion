@@ -1,0 +1,17 @@
+---
+# Internal role: installs release binaries for kubernetes_tools and devops_tools.
+
+# <bastion_tools_dir>/<tool>/<version>/<binary>, linked from <bastion_bin_dir>.
+bastion_tools_dir: /opt/bastion-tools
+bastion_bin_dir: /usr/local/bin
+
+# Upgrade tools whose version is "latest" and that are already installed.
+bastion_upgrade_tools: false
+
+# Optional SHA-256 pins, keyed by tool name.
+bastion_tool_checksums: {}
+
+bastion_github_url: https://github.com
+bastion_github_api_url: https://api.github.com
+bastion_kubernetes_release_url: https://dl.k8s.io
+bastion_helm_release_url: https://get.helm.sh

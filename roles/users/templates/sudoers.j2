@@ -1,0 +1,2 @@
+{{ ansible_managed | comment }}
+{{ item.username }} ALL=(ALL:ALL) {{ 'NOPASSWD: ' if item.sudo_nopasswd | default(bastion_sudo_nopasswd_default) else '' }}ALL

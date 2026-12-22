@@ -1,0 +1,44 @@
+---
+argument_specs:
+  main:
+    short_description: Manage bastion users, public keys and sudo access
+    options:
+      bastion_users:
+        description: Accounts to create or update.
+        type: list
+        elements: dict
+        required: true
+        options:
+          username:
+            type: str
+            required: true
+          ssh_public_keys:
+            description: Public keys. Keys that are not listed are removed.
+            type: list
+            elements: str
+            required: true
+          groups:
+            description: Complete list of supplementary groups.
+            type: list
+            elements: str
+          sudo:
+            type: bool
+          sudo_nopasswd:
+            type: bool
+          password_hash:
+            description: Vaulted crypt(3) hash used for sudo prompts.
+            type: str
+            no_log: true
+          shell:
+            type: path
+          comment:
+            type: str
+      bastion_sudo_nopasswd_default:
+        type: bool
+      bastion_groups:
+        type: list
+        elements: str
+      bastion_user_shell:
+        type: path
+      bastion_user_home_mode:
+        type: str

@@ -1,0 +1,41 @@
+---
+- name: Validate SSH settings
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Install the OpenSSH server
+  ansible.builtin.apt:
+    name: openssh-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Read the current SSH state
+  ansible.builtin.import_tasks: facts.yml
+
+- name: Change the SSH configuration safely
+  block:
+    - name: Write and check the configuration
+      ansible.builtin.import_tasks: configure.yml
+
+    - name: Apply the configuration if it changed
+      ansible.builtin.meta: flush_handlers
+
+    - name: Verify that a new login works
+      ansible.builtin.import_tasks: verify.yml
+  rescue:
+    - name: Restore the previous configuration
+      ansible.builtin.import_tasks: rollback.yml
+
+- name: Use the new port for the rest of the play
+  ansible.builtin.set_fact:
+    ansible_port: "{{ bastion_ssh_port | int }}"
+  when:
+    - ssh_port_changes
+    - ssh_over_network
+    - not ansible_check_mode
+
+- name: Start SSH at boot
+  ansible.builtin.systemd_service:
+    name: "{{ ssh_uses_socket | ternary('ssh.socket', 'ssh.service') }}"
+    enabled: true
+    state: started

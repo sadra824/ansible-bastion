@@ -1,0 +1,80 @@
+# --- Kubeconfigs: never commit cluster credentials ---------------------------
+/files/kubeconfigs/*
+!/files/kubeconfigs/README.md
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+.kube/
+# The role of the same name is code, not a credential.
+!/roles/kubeconfig/
+
+# --- Private keys, certificates and other credentials ------------------------
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+.ssh/
+.docker/
+.aws/
+.azure/
+.gcloud/
+.netrc
+.env
+.env.*
+!.env.example
+credentials
+credentials.*
+secrets/
+*.secret
+*.secret.*
+secret.yml
+secret.yaml
+secrets.yml
+secrets.yaml
+
+# --- age / SOPS keys and decrypted output ------------------------------------
+keys.txt
+*.agekey
+age-key*
+.sops/
+*.dec
+*.dec.*
+*.decrypted
+*.decrypted.*
+
+# --- Ansible -----------------------------------------------------------------
+.vault_pass*
+.vault-pass*
+vault_pass*
+vault-password*
+*.vault_password
+*.retry
+.ansible/
+ansible.log
+fact_cache/
+
+# --- Python ------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.cache/
+
+# --- Editors and operating systems -------------------------------------------
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.bak
+*.orig
+.DS_Store
+Thumbs.db

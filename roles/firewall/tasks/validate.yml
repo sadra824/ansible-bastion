@@ -1,0 +1,28 @@
+---
+- name: Check firewall settings
+  ansible.builtin.assert:
+    that:
+      - bastion_ssh_port | int >= 1 and bastion_ssh_port | int <= 65535
+      - bastion_ssh_allowed_ips | length > 0
+      - bastion_ssh_allowed_ips | reject('ansible.utils.ip') | length == 0
+      - bastion_ssh_allowed_ips | select('search', '/0+$') | length == 0
+    fail_msg: >-
+      bastion_ssh_port must be between 1 and 65535, and bastion_ssh_allowed_ips
+      must list at least one IP address or CIDR range without host bits
+      (192.168.1.0/24, not 192.168.1.5/24). A /0 range is refused because it
+      would expose SSH to the whole internet.
+    quiet: true
+
+# SSH_CONNECTION is "<client ip> <client port> <server ip> <server port>". It is
+# missing for non-SSH connections, and when Ansible is run with global --become.
+- name: Refuse to lock out the address Ansible is connected from
+  ansible.builtin.assert:
+    that: firewall_client_ip is ansible.utils.in_any_network(bastion_ssh_allowed_ips)
+    fail_msg: >-
+      This connection comes from {{ firewall_client_ip }}, which is not covered by
+      bastion_ssh_allowed_ips. Enabling the firewall would lock you out. Add the
+      address (or its network) and run again.
+    quiet: true
+  vars:
+    firewall_client_ip: "{{ (ansible_facts['env']['SSH_CONNECTION'] | default('')).split() | first | default('') }}"
+  when: firewall_client_ip | length > 0

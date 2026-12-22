@@ -1,0 +1,38 @@
+---
+# No module reports the state of a socket unit.
+- name: Check whether SSH is socket-activated
+  ansible.builtin.command:  # noqa: command-instead-of-module
+    cmd: systemctl is-active ssh.socket
+  register: ssh_socket_state
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# sshd refuses to test a configuration without this directory, which systemd
+# only creates once ssh.service has been started.
+- name: Create the sshd runtime directory
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Read the effective sshd configuration
+  ansible.builtin.command:
+    cmd: /usr/sbin/sshd -T
+  register: ssh_config_before
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Summarise the current SSH state
+  ansible.builtin.set_fact:
+    ssh_uses_socket: "{{ ssh_socket_state.stdout == 'active' }}"
+    ssh_port_changes: "{{ 'port ' ~ bastion_ssh_port not in ssh_config_before.stdout_lines | default([]) }}"
+    ssh_over_network: "{{ ansible_connection | default('ssh') is not search('local') }}"
+
+# Resolved here because verify.yml overrides ansible_port for its own tasks.
+- name: Determine the port to verify after the change
+  ansible.builtin.set_fact:
+    ssh_verify_port: "{{ (ssh_port_changes | bool) | ternary(bastion_ssh_port, ansible_port | default(22)) | int }}"

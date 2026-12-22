@@ -1,0 +1,12 @@
+---
+# Schema: see meta/argument_specs.yml.
+bastion_users: []
+
+# Passwordless sudo for users with "sudo: true" that do not set sudo_nopasswd.
+bastion_sudo_nopasswd_default: true
+
+# Extra groups to create before users are assigned to them.
+bastion_groups: []
+
+bastion_user_shell: /bin/bash
+bastion_user_home_mode: "0750"

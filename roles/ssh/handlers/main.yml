@@ -1,0 +1,3 @@
+---
+- name: Apply SSH configuration
+  ansible.builtin.include_tasks: restart.yml

@@ -1,0 +1,45 @@
+---
+# Where each project publishes its releases. Field reference:
+# roles/binary_tools/meta/argument_specs.yml
+devops_tools_catalog:
+  - name: jq
+    version: "{{ bastion_jq_version }}"
+    latest_url: "{{ bastion_github_url }}/jqlang/jq/releases/latest"
+    url: "{{ bastion_github_url }}/jqlang/jq/releases/download/jq-{version}/jq-linux-{arch}"
+    checksum_url: "{{ bastion_github_url }}/jqlang/jq/releases/download/jq-{version}/sha256sum.txt"
+    binaries:
+      - name: jq
+    version_args: [--version]
+
+  - name: yq
+    version: "{{ bastion_yq_version }}"
+    latest_url: "{{ bastion_github_url }}/mikefarah/yq/releases/latest"
+    url: "{{ bastion_github_url }}/mikefarah/yq/releases/download/v{version}/yq_linux_{arch}"
+    checksum_url: "{{ bastion_github_url }}/mikefarah/yq/releases/download/v{version}/checksums-bsd"
+    checksum_format: bsd
+    binaries:
+      - name: yq
+    version_args: [--version]
+
+  - name: sops
+    version: "{{ bastion_sops_version }}"
+    latest_url: "{{ bastion_github_url }}/getsops/sops/releases/latest"
+    url: "{{ bastion_github_url }}/getsops/sops/releases/download/v{version}/sops-v{version}.linux.{arch}"
+    checksum_url: "{{ bastion_github_url }}/getsops/sops/releases/download/v{version}/sops-v{version}.checksums.txt"
+    binaries:
+      - name: sops
+    version_args: [--version]
+
+  # age publishes no checksum file. GitHub records a digest for every asset.
+  - name: age
+    version: "{{ bastion_age_version }}"
+    latest_url: "{{ bastion_github_url }}/FiloSottile/age/releases/latest"
+    url: "{{ bastion_github_url }}/FiloSottile/age/releases/download/v{version}/age-v{version}-linux-{arch}.tar.gz"
+    checksum_url: "{{ bastion_github_api_url }}/repos/FiloSottile/age/releases/tags/v{version}"
+    checksum_format: github
+    binaries:
+      - name: age
+        archive_path: age/age
+      - name: age-keygen
+        archive_path: age/age-keygen
+    version_args: [--version]

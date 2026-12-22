@@ -1,0 +1,21 @@
+---
+# Order is what prevents a lockout: validate, allow SSH, and only then switch
+# the default policy to deny and enable the firewall.
+- name: Validate firewall settings
+  ansible.builtin.import_tasks: validate.yml
+  tags: [ssh]
+
+- name: Install UFW
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Also tagged "ssh": running only the ssh role must still open a new port first.
+- name: Allow SSH from trusted sources
+  ansible.builtin.import_tasks: allow_ssh.yml
+  tags: [ssh]
+
+- name: Enable the firewall
+  ansible.builtin.import_tasks: enable.yml

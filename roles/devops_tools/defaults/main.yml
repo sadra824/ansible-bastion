@@ -1,0 +1,17 @@
+---
+# Tools to install as release binaries. Names must exist in vars/main.yml.
+bastion_devops_tools:
+  - jq
+  - yq
+  - sops
+  - age
+
+# "latest" or an exact release such as "4.55.1".
+bastion_jq_version: latest
+bastion_yq_version: latest
+bastion_sops_version: latest
+bastion_age_version: latest
+
+# Installed from the Ubuntu archive: "latest" or an exact APT package version.
+bastion_git_version: latest
+bastion_upgrade_tools: false

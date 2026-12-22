@@ -1,0 +1,7 @@
+---
+- name: Deploy kubeconfig files
+  ansible.builtin.include_tasks: deploy.yml
+  loop: "{{ bastion_kubeconfigs }}"
+  loop_control:
+    loop_var: kubeconfig_item
+    label: "{{ kubeconfig_item.dest }}"

@@ -1,0 +1,77 @@
+---
+ssh_main_config: /etc/ssh/sshd_config
+ssh_dropin_dir: /etc/ssh/sshd_config.d
+# sshd uses the first value it reads for most keywords, so this must sort before
+# other drop-ins such as cloud-init's 50-cloud-init.conf.
+ssh_dropin: "{{ ssh_dropin_dir }}/00-bastion-hardening.conf"
+
+ssh_allowed_users: >-
+  {{ (bastion_users | map(attribute='username') | list + bastion_ssh_extra_allowed_users) | unique }}
+
+# The single source for the drop-in, for the list of keywords that are commented
+# out elsewhere, and therefore for what sshd ends up using. A list value becomes
+# one line per item.
+ssh_directives: >-
+  {{ ssh_base_directives
+     | combine({'ListenAddress': bastion_ssh_listen_addresses} if bastion_ssh_listen_addresses else {})
+     | combine({'AllowUsers': ssh_allowed_users} if bastion_ssh_restrict_users | bool else {}) }}
+
+ssh_base_directives:
+  Port: "{{ bastion_ssh_port }}"
+
+  # Authentication: public keys only
+  PubkeyAuthentication: "yes"
+  AuthenticationMethods: publickey
+  PasswordAuthentication: "no"
+  KbdInteractiveAuthentication: "no"
+  PermitEmptyPasswords: "no"
+  PermitRootLogin: "no"
+  HostbasedAuthentication: "no"
+  KerberosAuthentication: "no"
+  GSSAPIAuthentication: "no"
+  IgnoreRhosts: "yes"
+  AuthorizedKeysFile: .ssh/authorized_keys
+  StrictModes: "yes"
+  # Account and session handling only; PAM cannot authenticate with the above.
+  UsePAM: "yes"
+
+  # Limits
+  MaxAuthTries: "{{ bastion_ssh_max_auth_tries }}"
+  LoginGraceTime: "{{ bastion_ssh_login_grace_time }}"
+  MaxSessions: "{{ bastion_ssh_max_sessions }}"
+  MaxStartups: "{{ bastion_ssh_max_startups }}"
+  ClientAliveInterval: "{{ bastion_ssh_client_alive_interval }}"
+  ClientAliveCountMax: "{{ bastion_ssh_client_alive_count_max }}"
+
+  # Forwarding and environment
+  AllowTcpForwarding: "{{ bastion_ssh_allow_tcp_forwarding }}"
+  AllowAgentForwarding: "{{ bastion_ssh_allow_agent_forwarding | bool | ternary('yes', 'no') }}"
+  AllowStreamLocalForwarding: "no"
+  X11Forwarding: "no"
+  PermitTunnel: "no"
+  GatewayPorts: "no"
+  PermitUserEnvironment: "no"
+  PermitUserRC: "no"
+
+  # Cryptography
+  KexAlgorithms: "{{ bastion_ssh_kex_algorithms | join(',') }}"
+  Ciphers: "{{ bastion_ssh_ciphers | join(',') }}"
+  MACs: "{{ bastion_ssh_macs | join(',') }}"
+  RequiredRSASize: "{{ bastion_ssh_required_rsa_size }}"
+
+  # Logs the fingerprint of the key used for each login
+  LogLevel: VERBOSE
+
+# Deprecated spelling of KbdInteractiveAuthentication that sshd still accepts.
+ssh_directive_aliases:
+  - ChallengeResponseAuthentication
+
+# Checked against "sshd -T" before the configuration is applied.
+ssh_required_settings:
+  - "pubkeyauthentication yes"
+  - "authenticationmethods publickey"
+  - "passwordauthentication no"
+  - "kbdinteractiveauthentication no"
+  - "permitemptypasswords no"
+  - "permitrootlogin no"
+  - "hostbasedauthentication no"

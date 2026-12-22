@@ -1,0 +1,33 @@
+---
+- name: Check SSH settings
+  ansible.builtin.assert:
+    that:
+      - bastion_ssh_port | int >= 1 and bastion_ssh_port | int <= 65535
+      - bastion_ssh_max_auth_tries | int >= 1
+      - bastion_ssh_login_grace_time | int >= 1
+      - bastion_ssh_max_startups is match('^\d+(:\d+:\d+)?$')
+      - bastion_ssh_ciphers | length > 0
+      - bastion_ssh_macs | length > 0
+      - bastion_ssh_kex_algorithms | length > 0
+      - not bastion_ssh_restrict_users | bool or ssh_allowed_users | length > 0
+    fail_msg: >-
+      Invalid bastion_ssh_* settings. Ports must be between 1 and 65535, limits
+      must be positive, algorithm lists must not be empty, and at least one user
+      must be allowed to log in.
+    quiet: true
+
+# Facts are gathered without become, so user_id is the login account.
+- name: Refuse to lock out the account Ansible logs in with
+  ansible.builtin.assert:
+    that:
+      - ssh_login_user != 'root'
+      - not bastion_ssh_restrict_users | bool or ssh_login_user in ssh_allowed_users
+    fail_msg: >-
+      Ansible is logged in as '{{ ssh_login_user }}', which would lose SSH access.
+      {{ 'Root login is about to be disabled: run "--tags common,users" as root first, then set ansible_user to one of your sudo users.'
+         if ssh_login_user == 'root'
+         else 'Add it to bastion_users or bastion_ssh_extra_allowed_users.' }}
+    quiet: true
+  vars:
+    ssh_login_user: "{{ ansible_facts['env']['SUDO_USER'] | default(ansible_facts['user_id']) }}"
+  when: ansible_connection | default('ssh') is not search('local')

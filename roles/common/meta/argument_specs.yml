@@ -1,0 +1,9 @@
+---
+argument_specs:
+  main:
+    short_description: Check the target platform and install base packages
+    options:
+      bastion_common_packages:
+        description: APT packages the other roles rely on.
+        type: list
+        elements: str

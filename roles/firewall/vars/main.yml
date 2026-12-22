@@ -1,0 +1,5 @@
+---
+# Every rule this role adds carries this comment followed by the source and
+# port. Cleanup only ever considers rules that carry it (plus, optionally, rules
+# that open the SSH port to the world), so manually added rules are left alone.
+firewall_ssh_rule_marker: ansible-bastion ssh

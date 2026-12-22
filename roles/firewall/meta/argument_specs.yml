@@ -1,0 +1,20 @@
+---
+argument_specs:
+  main:
+    short_description: Restrict inbound traffic to SSH from trusted sources
+    options: &firewall_options
+      bastion_ssh_port:
+        type: int
+      bastion_ssh_allowed_ips:
+        description: Trusted source addresses or CIDR ranges.
+        type: list
+        elements: str
+        required: true
+      bastion_firewall_purge_open_ssh_rules:
+        type: bool
+      bastion_firewall_logging:
+        type: str
+        choices: ["off", low, medium, high, full]
+  cleanup:
+    short_description: Remove SSH rules that are no longer configured
+    options: *firewall_options

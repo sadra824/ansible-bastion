@@ -1,0 +1,76 @@
+---
+- name: Configure and enable UFW
+  when: firewall_ufw_binary.stat.exists
+  block:
+    - name: Check whether UFW is active already
+      ansible.builtin.command:
+        cmd: /usr/sbin/ufw status
+      register: firewall_status_before
+      changed_when: false
+      check_mode: false
+
+    - name: Make UFW manage IPv6 as well
+      ansible.builtin.lineinfile:
+        path: /etc/default/ufw
+        regexp: '^IPV6='
+        line: IPV6=yes
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload UFW
+
+    - name: Set default policies
+      community.general.ufw:
+        default: "{{ item.policy }}"
+        direction: "{{ item.direction }}"
+      loop:
+        - {direction: incoming, policy: deny}
+        - {direction: outgoing, policy: allow}
+      loop_control:
+        label: "{{ item.direction }}: {{ item.policy }}"
+      register: firewall_policies
+
+    - name: Set the log level
+      community.general.ufw:
+        logging: "{{ bastion_firewall_logging }}"
+
+    - name: Enable UFW
+      community.general.ufw:
+        state: enabled
+      register: firewall_enabled
+
+    - name: Apply pending firewall changes
+      ansible.builtin.meta: flush_handlers
+
+    # Open sessions pass the firewall no matter what, so test with a new one.
+    - name: Check that a new SSH connection gets through
+      ansible.builtin.wait_for_connection:
+        timeout: 30
+        connect_timeout: 5
+        sleep: 2
+      vars:
+        ansible_ssh_args: "-o ControlMaster=no -o ControlPath=none"
+      when:
+        - firewall_enabled is changed or firewall_policies is changed
+        - ansible_connection | default('ssh') is not search('local')
+        - not ansible_check_mode
+
+    - name: Start UFW at boot
+      ansible.builtin.systemd_service:
+        name: ufw
+        enabled: true
+
+  rescue:
+    # A firewall that was active before this run is never switched off.
+    - name: Switch UFW off again if this run enabled it
+      community.general.ufw:
+        state: disabled
+      when: "'Status: active' not in firewall_status_before.stdout | default('Status: active')"
+
+    - name: Report the failure
+      ansible.builtin.fail:
+        msg: >-
+          Firewall configuration failed at "{{ ansible_failed_task.name | default('unknown task') }}".
+          UFW has been returned to the state it was in before
+          ({{ (firewall_status_before.stdout_lines | default(['unknown'])) | first }}). Reason:
+          {{ ansible_failed_result.msg | default('see the output above') }}

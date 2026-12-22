@@ -1,0 +1,87 @@
+---
+argument_specs:
+  main:
+    short_description: Install verified release binaries
+    description:
+      - In all URLs and file names, C({version}) is replaced by the version
+        without a leading "v" and C({arch}) by the release's architecture name.
+    options:
+      binary_tools_catalog:
+        description: Tools to install.
+        type: list
+        elements: dict
+        required: true
+        options:
+          name:
+            type: str
+            required: true
+          version:
+            description: Exact version, or "latest".
+            type: str
+            required: true
+          latest_url:
+            description: Where to look up the latest stable version.
+            type: str
+            required: true
+          latest_format:
+            description: >-
+              C(redirect) for a URL that redirects to the newest release tag,
+              C(text) for a URL that returns the version.
+            type: str
+            choices: [redirect, text]
+            default: redirect
+          url:
+            description: Binary or tar archive to download.
+            type: str
+            required: true
+          checksum_url:
+            description: File with the published SHA-256 checksum.
+            type: str
+            required: true
+          checksum_format:
+            description: >-
+              C(gnu) for sha256sum output, C(bsd) for "SHA256 (file) = hash",
+              C(bare) for only a hash, C(github) for a GitHub release API document.
+            type: str
+            choices: [gnu, bsd, bare, github]
+            default: gnu
+          arch_names:
+            description: Architecture names, when they differ from amd64/arm64.
+            type: dict
+          binaries:
+            description: Executables to install. The first one is used as smoke test.
+            type: list
+            elements: dict
+            required: true
+            options:
+              name:
+                type: str
+                required: true
+              archive_path:
+                description: Path inside the archive. Omit if the download is the binary.
+                type: str
+          version_args:
+            description: Arguments that print the version without needing a cluster.
+            type: list
+            elements: str
+            required: true
+          completion_args:
+            description: Arguments that print a Bash completion script.
+            type: list
+            elements: str
+      bastion_tools_dir:
+        type: path
+      bastion_bin_dir:
+        type: path
+      bastion_upgrade_tools:
+        type: bool
+      bastion_tool_checksums:
+        type: dict
+      bastion_github_url:
+        type: str
+      bastion_github_api_url:
+        type: str
+      bastion_kubernetes_release_url:
+        type: str
+      bastion_helm_release_url:
+        type: str

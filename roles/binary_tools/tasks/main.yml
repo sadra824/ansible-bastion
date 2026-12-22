@@ -1,0 +1,34 @@
+---
+- name: Check version and checksum formats
+  ansible.builtin.assert:
+    that:
+      - item.version is match('^(latest|v?\d+\.\d+(\.\d+)?([-+.][0-9A-Za-z.-]+)?)$')
+      - bastion_tool_checksums[item.name] | default('0' * 64) is match('^[0-9a-f]{64}$')
+      - item.name not in bastion_tool_checksums or item.version != 'latest'
+    fail_msg: >-
+      Invalid settings for {{ item.name }}. The version must be "latest" or a
+      release such as "1.2.3" (got "{{ item.version }}"). A checksum pin must be 64
+      lowercase hex characters and requires a pinned version.
+    quiet: true
+  loop: "{{ binary_tools_catalog }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Create installation directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ bastion_tools_dir }}"
+    - "{{ bastion_bin_dir }}"
+    - "{{ binary_tools_completion_dir }}"
+
+- name: Install tools
+  ansible.builtin.include_tasks: tool.yml
+  loop: "{{ binary_tools_catalog }}"
+  loop_control:
+    loop_var: binary_tools_item
+    label: "{{ binary_tools_item.name }}"
