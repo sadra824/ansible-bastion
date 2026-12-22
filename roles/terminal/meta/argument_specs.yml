@@ -1,0 +1,15 @@
+---
+argument_specs:
+  main:
+    short_description: Install and configure tmux and Bash
+    options:
+      bastion_tmux_version:
+        type: str
+      bastion_bash_version:
+        type: str
+      bastion_upgrade_tools:
+        type: bool
+      bastion_tmux_history_limit:
+        type: int
+      bastion_tmux_mouse:
+        type: bool

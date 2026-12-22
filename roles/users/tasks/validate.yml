@@ -1,0 +1,81 @@
+---
+- name: Check for duplicate usernames
+  ansible.builtin.assert:
+    that: bastion_users | map(attribute='username') | unique | length == bastion_users | length
+    fail_msg: Usernames in bastion_users must be unique.
+    quiet: true
+
+- name: Check usernames and public keys
+  ansible.builtin.assert:
+    that:
+      - item.username is match('^[a-z_][a-z0-9_-]{0,31}$')
+      - item.username != 'root'
+      - item.ssh_public_keys | length > 0
+      - item.ssh_public_keys | reject('match', users_public_key_regex) | length == 0
+      - item.ssh_public_keys | select('search', 'PRIVATE KEY') | length == 0
+      - item.ssh_public_keys | select('search', '[\r\n]') | length == 0
+    fail_msg: >-
+      User '{{ item.username }}' in bastion_users is invalid. The name must be a
+      regular lowercase Linux username, and ssh_public_keys must contain at
+      least one complete, single-line PUBLIC key. Replace the example
+      "ssh-ed25519 AAAA..." entries with the contents of your .pub files.
+    quiet: true
+  loop: "{{ users_public_view }}"
+  loop_control:
+    label: "{{ item.username }}"
+
+- name: Check that users without sudo are not granted root through a group
+  ansible.builtin.assert:
+    that:
+      - item.sudo | default(false) or
+        ([item.username] + item.groups | default([])) | intersect(users_privileged_groups) | length == 0
+    fail_msg: >-
+      User '{{ item.username }}' has "sudo: false" but would still get sudo
+      through a group ({{ users_privileged_groups | join(', ') }}). The user's own
+      primary group counts too, because Ubuntu's sudoers file trusts the group
+      "admin".
+    quiet: true
+  loop: "{{ users_public_view }}"
+  loop_control:
+    label: "{{ item.username }}"
+
+- name: Check that sudo users can actually use sudo
+  ansible.builtin.assert:
+    that: users_sudo_without_password | length == 0
+    fail_msg: >-
+      These users need a password for sudo, but accounts are created with a locked
+      password: {{ users_sudo_without_password | join(', ') }}. Set a vaulted
+      password_hash or sudo_nopasswd: true.
+    quiet: true
+
+- name: Read existing accounts
+  ansible.builtin.getent:
+    database: passwd
+
+- name: Read existing groups
+  ansible.builtin.getent:
+    database: group
+
+- name: Refuse to touch system accounts
+  ansible.builtin.assert:
+    that:
+      - item.username not in ansible_facts['getent_passwd'] or
+        (ansible_facts['getent_passwd'][item.username][1] | int >= 1000 and
+        ansible_facts['getent_passwd'][item.username][1] | int < 60000)
+    fail_msg: "'{{ item.username }}' is a system account on this host and is not managed by this role."
+    quiet: true
+  loop: "{{ users_public_view }}"
+  loop_control:
+    label: "{{ item.username }}"
+
+- name: Check that all requested groups exist or are managed
+  ansible.builtin.assert:
+    that: users_unknown_groups | length == 0
+    fail_msg: >-
+      Unknown groups in bastion_users: {{ users_unknown_groups | join(', ') }}.
+      Fix the typo or add them to bastion_groups.
+    quiet: true
+  vars:
+    users_unknown_groups: >-
+      {{ users_requested_groups | difference(ansible_facts['getent_group'].keys() | list)
+         | difference(bastion_groups + ['docker']) }}

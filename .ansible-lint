@@ -1,0 +1,13 @@
+---
+profile: production
+
+exclude_paths:
+  - .ansible/
+  - .cache/
+
+skip_list:
+  # The bastion_* prefix is this repository's public interface: a single
+  # group_vars file feeds every role, so user-facing variables deliberately
+  # share one prefix instead of a different prefix per role. Internal variables
+  # do use their role's prefix.
+  - var-naming[no-role-prefix]

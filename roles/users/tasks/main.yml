@@ -1,0 +1,81 @@
+---
+- name: Validate user definitions
+  ansible.builtin.import_tasks: validate.yml
+
+- name: Create additional groups
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ bastion_groups }}"
+
+# The docker package would create this group itself, but users may be configured
+# before (or without) the docker role.
+- name: Create the docker group when a user needs it
+  ansible.builtin.group:
+    name: docker
+    state: present
+    system: true
+  when: "'docker' in users_requested_groups"
+
+- name: Create users
+  ansible.builtin.user:
+    name: "{{ item.username }}"
+    comment: "{{ item.comment | default(omit) }}"
+    shell: "{{ item.shell | default(bastion_user_shell) }}"
+    groups: "{{ item.groups | default([]) }}"
+    append: false
+    password: "{{ item.password_hash | default(omit) }}"
+    create_home: true
+    state: present
+  loop: "{{ bastion_users }}"
+  loop_control:
+    label: "{{ item.username }}"
+  register: users_accounts
+  no_log: "{{ bastion_users | selectattr('password_hash', 'defined') | length > 0 }}"
+
+# On a first run in check mode the accounts do not exist yet, so nothing that
+# depends on them can be evaluated. The loop avoids users_accounts.results, as
+# its entries repeat password_hash in verbose output.
+- name: Restrict home directory permissions
+  ansible.builtin.file:
+    path: "{{ users_accounts.results[users_index].home }}"
+    state: directory
+    owner: "{{ item.username }}"
+    mode: "{{ bastion_user_home_mode }}"
+  loop: "{{ users_public_view }}"
+  loop_control:
+    label: "{{ item.username }}"
+    index_var: users_index
+  when: users_accounts.results[users_index].home is defined
+
+- name: Install authorized public keys
+  ansible.posix.authorized_key:
+    user: "{{ item.username }}"
+    key: "{{ item.ssh_public_keys | join('\n') }}"
+    exclusive: true
+    manage_dir: true
+    state: present
+  loop: "{{ users_public_view }}"
+  loop_control:
+    label: "{{ item.username }}"
+  when: not ansible_check_mode or item.username in ansible_facts['getent_passwd']
+
+- name: Grant sudo access
+  ansible.builtin.template:
+    src: sudoers.j2
+    dest: "/etc/sudoers.d/90-bastion-{{ item.username }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  loop: "{{ users_sudoers }}"
+  loop_control:
+    label: "{{ item.username }}"
+
+- name: Revoke sudo access from users that should not have it
+  ansible.builtin.file:
+    path: "/etc/sudoers.d/90-bastion-{{ item.username }}"
+    state: absent
+  loop: "{{ users_public_view | difference(users_sudoers) }}"
+  loop_control:
+    label: "{{ item.username }}"

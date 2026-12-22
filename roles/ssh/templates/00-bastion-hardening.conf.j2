@@ -1,0 +1,8 @@
+{{ ansible_managed | comment }}
+# Change bastion_ssh_* in group_vars instead of editing this file.
+
+{% for keyword, value in ssh_directives.items() %}
+{%   for item in ([value] if value is string or value is number else value) %}
+{{ keyword }} {{ item }}
+{%   endfor %}
+{% endfor %}

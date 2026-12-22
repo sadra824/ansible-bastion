@@ -1,0 +1,141 @@
+---
+- name: "Resolve download locations of {{ binary_tools_item.name }}"
+  ansible.builtin.set_fact:
+    binary_tools_url: >-
+      {{ binary_tools_item.url | replace('{version}', binary_tools_version) | replace('{arch}', binary_tools_arch) }}
+    binary_tools_checksum_url: >-
+      {{ binary_tools_item.checksum_url | replace('{version}', binary_tools_version) | replace('{arch}', binary_tools_arch) }}
+    binary_tools_binaries: >-
+      {{ binary_tools_item.binaries | to_json | replace('{version}', binary_tools_version)
+         | replace('{arch}', binary_tools_arch) | from_json }}
+    binary_tools_is_archive: "{{ binary_tools_item.binaries[0].archive_path is defined }}"
+  vars:
+    binary_tools_arch: >-
+      {{ (binary_tools_item.arch_names | default({}, true))[binary_tools_architecture] | default(binary_tools_architecture) }}
+
+- name: "Fetch the published checksum of {{ binary_tools_item.name }}"
+  ansible.builtin.uri:
+    url: "{{ binary_tools_checksum_url }}"
+    return_content: true
+  register: binary_tools_checksum_file
+  until: binary_tools_checksum_file is succeeded
+  retries: 3
+  delay: 5
+  when: binary_tools_item.name not in bastion_tool_checksums
+
+- name: "Select the checksum of {{ binary_tools_item.name }}"
+  ansible.builtin.set_fact:
+    binary_tools_checksum: >-
+      {{ bastion_tool_checksums[binary_tools_item.name] if binary_tools_item.name in bastion_tool_checksums
+         else binary_tools_github_digest if binary_tools_format == 'github'
+         else binary_tools_file_digest }}
+  vars:
+    binary_tools_format: "{{ binary_tools_item.checksum_format | default('gnu', true) }}"
+    binary_tools_asset: "{{ binary_tools_url | basename }}"
+    binary_tools_github_digest: >-
+      {{ (binary_tools_checksum_file.content | from_json).assets | selectattr('name', 'equalto', binary_tools_asset)
+         | map(attribute='digest') | first | default('', true) | regex_replace('^sha256:', '') }}
+    binary_tools_file_digest: >-
+      {{ binary_tools_checksum_file.content
+         | regex_findall(binary_tools_patterns[binary_tools_format], multiline=true)
+         | first | default('', true) }}
+    binary_tools_patterns:
+      gnu: '^([0-9a-f]{64})[ \t]+\*?{{ binary_tools_asset | regex_escape }}\s*$'
+      bsd: '^SHA256 \({{ binary_tools_asset | regex_escape }}\) = ([0-9a-f]{64})\s*$'
+      bare: '^([0-9a-f]{64})\s*$'
+
+- name: "Require a checksum for {{ binary_tools_item.name }}"
+  ansible.builtin.assert:
+    that: binary_tools_checksum is match('^[0-9a-f]{64}$')
+    fail_msg: >-
+      No SHA-256 checksum for {{ binary_tools_url | basename }} found at
+      {{ binary_tools_checksum_url }}. Choose another version or pin the checksum
+      in bastion_tool_checksums.
+    quiet: true
+
+# The work directory is next to the final location because /tmp is often mounted
+# noexec on hardened hosts, which would break the smoke test.
+- name: "Install {{ binary_tools_item.name ~ ' ' ~ binary_tools_version }}"
+  block:
+    - name: Create a work directory
+      ansible.builtin.tempfile:
+        path: "{{ bastion_tools_dir }}"
+        prefix: .install-
+        state: directory
+      register: binary_tools_workdir
+
+    - name: "Download and verify {{ binary_tools_url | basename }}"
+      ansible.builtin.get_url:
+        url: "{{ binary_tools_url }}"
+        dest: "{{ binary_tools_workdir.path }}/{{ binary_tools_is_archive | ternary('archive.tar.gz', binary_tools_binaries[0].name) }}"
+        checksum: "sha256:{{ binary_tools_checksum }}"
+        mode: "0755"
+        timeout: 60
+      register: binary_tools_download
+      until: binary_tools_download is succeeded
+      retries: 3
+      delay: 5
+
+    - name: "Unpack {{ binary_tools_url | basename }}"
+      ansible.builtin.unarchive:
+        src: "{{ binary_tools_workdir.path }}/archive.tar.gz"
+        dest: "{{ binary_tools_workdir.path }}"
+        remote_src: true
+        owner: root
+        group: root
+      when: binary_tools_is_archive
+
+    - name: "Run a smoke test of {{ binary_tools_item.name }}"
+      ansible.builtin.command:
+        argv: "{{ [binary_tools_executable] + binary_tools_item.version_args }}"
+      environment: &binary_tools_environment
+        HOME: "{{ binary_tools_workdir.path }}"
+      changed_when: false
+      vars: &binary_tools_executable
+        binary_tools_executable: >-
+          {{ binary_tools_workdir.path }}/{{ binary_tools_binaries[0].archive_path | default(binary_tools_binaries[0].name) }}
+
+    - name: "Generate Bash completion for {{ binary_tools_item.name }}"
+      ansible.builtin.command:
+        argv: "{{ [binary_tools_executable] + binary_tools_item.completion_args }}"
+      environment: *binary_tools_environment
+      register: binary_tools_completion
+      changed_when: false
+      when: binary_tools_item.completion_args is defined
+      vars: *binary_tools_executable
+
+    - name: "Create the directory for {{ binary_tools_item.name ~ ' ' ~ binary_tools_version }}"
+      ansible.builtin.file:
+        path: "{{ bastion_tools_dir }}/{{ binary_tools_item.name }}/{{ binary_tools_version }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Store Bash completion for {{ binary_tools_item.name }}"
+      ansible.builtin.copy:
+        content: "{{ binary_tools_completion.stdout }}\n"
+        dest: "{{ bastion_tools_dir }}/{{ binary_tools_item.name }}/{{ binary_tools_version }}/completion.bash"
+        owner: root
+        group: root
+        mode: "0644"
+      when: binary_tools_item.completion_args is defined
+
+    # Last step: these files mark the version as installed.
+    - name: "Store {{ binary_tools_item.name ~ ' ' ~ binary_tools_version }}"
+      ansible.builtin.copy:
+        src: "{{ binary_tools_workdir.path }}/{{ item.archive_path | default(item.name) }}"
+        dest: "{{ bastion_tools_dir }}/{{ binary_tools_item.name }}/{{ binary_tools_version }}/{{ item.name }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0755"
+      loop: "{{ binary_tools_binaries }}"
+      loop_control:
+        label: "{{ item.name }}"
+  always:
+    - name: Remove the work directory
+      ansible.builtin.file:
+        path: "{{ binary_tools_workdir.path }}"
+        state: absent
+      when: binary_tools_workdir.path is defined

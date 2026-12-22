@@ -1,0 +1,41 @@
+---
+# Shared with the firewall role.
+bastion_ssh_port: 22
+
+# Addresses sshd listens on. Empty means all addresses.
+bastion_ssh_listen_addresses: []
+
+# Restrict logins to bastion_users + bastion_ssh_extra_allowed_users.
+bastion_ssh_restrict_users: true
+bastion_users: []
+bastion_ssh_extra_allowed_users: []
+
+# Authentication limits
+bastion_ssh_max_auth_tries: 3
+bastion_ssh_login_grace_time: 30
+bastion_ssh_max_sessions: 10
+bastion_ssh_max_startups: "10:30:60"
+bastion_ssh_client_alive_interval: 300
+bastion_ssh_client_alive_count_max: 2
+
+# yes, no, local or remote
+bastion_ssh_allow_tcp_forwarding: "local"
+bastion_ssh_allow_agent_forwarding: false
+
+# Cryptography. Subset of what OpenSSH 9.6 (Ubuntu 24.04) supports.
+bastion_ssh_kex_algorithms:
+  - sntrup761x25519-sha512@openssh.com
+  - curve25519-sha256
+  - curve25519-sha256@libssh.org
+bastion_ssh_ciphers:
+  - chacha20-poly1305@openssh.com
+  - aes256-gcm@openssh.com
+  - aes128-gcm@openssh.com
+  - aes256-ctr
+bastion_ssh_macs:
+  - hmac-sha2-512-etm@openssh.com
+  - hmac-sha2-256-etm@openssh.com
+bastion_ssh_required_rsa_size: 2048
+
+# How long to wait for a fresh login with the new settings before rolling back.
+bastion_ssh_verify_timeout: 60

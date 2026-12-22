@@ -1,0 +1,14 @@
+---
+- name: Read the port sshd is configured to use at the moment
+  ansible.builtin.command:
+    cmd: /usr/sbin/sshd -T
+  register: firewall_sshd_config
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Remember the current sshd port
+  ansible.builtin.set_fact:
+    firewall_sshd_ports: >-
+      {{ firewall_sshd_config.stdout_lines | default([])
+         | select('match', '^port ') | map('split') | map('last') | map('int') | list }}

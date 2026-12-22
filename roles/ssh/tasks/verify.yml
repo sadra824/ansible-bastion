@@ -1,0 +1,25 @@
+---
+# A multiplexed session would survive a broken configuration, so the check opens
+# a separate connection. The original one stays open in case of a rollback.
+- name: Verify a fresh login
+  when:
+    - ssh_include is changed or ssh_conflicts is changed or ssh_hardening is changed
+    - ssh_over_network
+    - not ansible_check_mode
+  vars:
+    ansible_port: "{{ ssh_verify_port }}"
+    ansible_ssh_args: "-o ControlMaster=no -o ControlPath=none"
+  block:
+    - name: Check that the connection port can be controlled
+      ansible.builtin.assert:
+        that: ansible_port | int == ssh_verify_port | int
+        fail_msg: >-
+          ansible_port is fixed by an extra variable, so the new port cannot be
+          verified. Use "-e bastion_ssh_connection_port=<old port>" instead.
+        quiet: true
+
+    - name: Log in with a new SSH connection
+      ansible.builtin.wait_for_connection:
+        timeout: "{{ bastion_ssh_verify_timeout }}"
+        connect_timeout: 5
+        sleep: 2

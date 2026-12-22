@@ -1,0 +1,78 @@
+---
+# Order matters: accounts exist before SSH access is restricted to them, and the
+# firewall allows the new SSH port before sshd moves to it. Hardening runs before
+# any third-party software is installed.
+- name: Provision the bastion host
+  hosts: bastion
+  gather_facts: true
+  become: false
+  serial: 1
+  tasks:
+    - name: Check the platform and install base packages
+      ansible.builtin.import_role:
+        name: common
+      become: true
+      tags: [common]
+
+    - name: Manage users, public keys and sudo access
+      ansible.builtin.import_role:
+        name: users
+      become: true
+      tags: [users]
+
+    - name: Configure the firewall
+      ansible.builtin.import_role:
+        name: firewall
+      become: true
+      when: bastion_firewall_enabled | default(true) | bool
+      tags: [firewall]
+
+    - name: Harden SSH
+      ansible.builtin.import_role:
+        name: ssh
+      become: true
+      tags: [ssh]
+
+    # Runs after SSH has settled on its final port, so the old port stays open
+    # until nothing depends on it. Also tagged "ssh" to keep both in sync.
+    - name: Remove obsolete SSH firewall rules
+      ansible.builtin.import_role:
+        name: firewall
+        tasks_from: cleanup
+      become: true
+      when: bastion_firewall_enabled | default(true) | bool
+      tags: [firewall, ssh]
+
+    - name: Install Docker
+      ansible.builtin.import_role:
+        name: docker
+      become: true
+      when: bastion_docker_enabled | default(true) | bool
+      tags: [docker]
+
+    - name: Install Kubernetes and GitOps tools
+      ansible.builtin.import_role:
+        name: kubernetes_tools
+      become: true
+      when: bastion_kubernetes_tools_enabled | default(true) | bool
+      tags: [kubernetes_tools]
+
+    - name: Install DevOps utilities
+      ansible.builtin.import_role:
+        name: devops_tools
+      become: true
+      when: bastion_devops_tools_enabled | default(true) | bool
+      tags: [devops_tools]
+
+    - name: Configure the terminal environment
+      ansible.builtin.import_role:
+        name: terminal
+      become: true
+      when: bastion_terminal_enabled | default(true) | bool
+      tags: [terminal]
+
+    - name: Deploy kubeconfig files
+      ansible.builtin.import_role:
+        name: kubeconfig
+      become: true
+      tags: [kubeconfig]

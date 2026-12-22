@@ -1,0 +1,3 @@
+---
+# Relative "src" paths start at the repository root, wherever Ansible is run from.
+kubeconfig_base_dir: "{{ playbook_dir | dirname }}"

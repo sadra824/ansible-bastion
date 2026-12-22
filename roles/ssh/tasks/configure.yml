@@ -1,0 +1,67 @@
+---
+- name: Make sure sshd reads the drop-in directory first
+  ansible.builtin.lineinfile:
+    path: "{{ ssh_main_config }}"
+    line: "Include {{ ssh_dropin_dir }}/*.conf"
+    regexp: '^\s*Include\s+/etc/ssh/sshd_config\.d/\*\.conf\s*$'
+    insertbefore: BOF
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  register: ssh_include
+  notify: Apply SSH configuration
+
+- name: Find other configuration drop-ins
+  ansible.builtin.find:
+    paths: "{{ ssh_dropin_dir }}"
+    patterns: "*.conf"
+    excludes: "{{ ssh_dropin | basename }}"
+  register: ssh_other_dropins
+
+# Sorting first is not enough: Port and AllowUsers accumulate across files, and
+# a Match block overrides global settings wherever it appears.
+- name: Disable conflicting directives in other files
+  ansible.builtin.replace:
+    path: "{{ item }}"
+    regexp: "(?i)^[ \\t]*(?=(?:{{ (ssh_directives.keys() | list + ssh_directive_aliases) | join('|') }})[ \\t=])"
+    replace: "# Disabled by ansible-bastion: "
+    backup: true
+  loop: "{{ [ssh_main_config] + ssh_other_dropins.files | map(attribute='path') | sort }}"
+  register: ssh_conflicts
+  notify: Apply SSH configuration
+
+- name: Install the hardened configuration
+  ansible.builtin.template:
+    src: 00-bastion-hardening.conf.j2
+    dest: "{{ ssh_dropin }}"
+    owner: root
+    group: root
+    mode: "0600"
+    backup: true
+    validate: /usr/sbin/sshd -t -f %s
+  register: ssh_hardening
+  notify: Apply SSH configuration
+
+- name: Check the syntax of the complete configuration
+  ansible.builtin.command:
+    cmd: /usr/sbin/sshd -t
+  changed_when: false
+
+- name: Read the resulting configuration
+  ansible.builtin.command:
+    cmd: /usr/sbin/sshd -T
+  register: ssh_config_after
+  changed_when: false
+
+- name: Check that the hardening is effective
+  ansible.builtin.assert:
+    that:
+      - ssh_required_settings | difference(ssh_config_after.stdout_lines) | length == 0
+      - ssh_config_after.stdout_lines | select('match', '^port ') | list == ['port ' ~ bastion_ssh_port]
+    fail_msg: >-
+      sshd would not use the intended settings. Missing:
+      {{ ssh_required_settings | difference(ssh_config_after.stdout_lines) | join(', ') }}.
+      Ports: {{ ssh_config_after.stdout_lines | select('match', '^port ') | join(', ') }}.
+    quiet: true
+  when: not ansible_check_mode

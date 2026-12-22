@@ -1,0 +1,225 @@
+---
+# =============================================================================
+# Central configuration of the bastion host.
+#
+# This is the only file you normally edit. Every variable also has a default in
+# the role that consumes it (roles/<role>/defaults/main.yml).
+#
+# Do NOT put secrets here in plaintext. Encrypt individual values with
+#   ansible-vault encrypt_string --ask-vault-pass '<value>' --name '<key>'
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Feature toggles
+# Switching a feature off skips its role. It does not uninstall anything.
+# -----------------------------------------------------------------------------
+bastion_firewall_enabled: true
+bastion_docker_enabled: true
+bastion_kubernetes_tools_enabled: true
+bastion_devops_tools_enabled: true
+bastion_terminal_enabled: true
+
+# false: a tool whose version is "latest" is installed once and then left alone,
+#        so rerunning the playbook never upgrades anything by surprise.
+# true:  "latest" tools are upgraded to the newest stable release. Best used for
+#        a single run: ansible-playbook playbooks/site.yml -e bastion_upgrade_tools=true
+bastion_upgrade_tools: false
+
+# -----------------------------------------------------------------------------
+# Users, public keys, sudo and Docker group membership
+#
+# username         required  Linux login name
+# ssh_public_keys  required  one or more PUBLIC keys; keys not listed are revoked
+# groups           optional  supplementary groups. "docker" grants ROOT-EQUIVALENT
+#                            access to the host: anyone who can reach the Docker
+#                            socket can mount / in a container.
+# sudo             optional  full sudo access (default: false)
+# sudo_nopasswd    optional  sudo without a password (default:
+#                            bastion_sudo_nopasswd_default)
+# password_hash    optional  crypt(3) hash used for sudo prompts, never for SSH.
+#                            Must be encrypted with Ansible Vault.
+# shell, comment   optional  login shell and GECOS field
+#
+# Removing a user here does not delete the account, but does stop it from
+# logging in over SSH (see bastion_ssh_restrict_users).
+# -----------------------------------------------------------------------------
+bastion_users:
+  - username: admin
+    groups:
+      - sudo
+      - docker
+    ssh_public_keys:
+      - "ssh-ed25519 AAAA... admin"  # replace with a real public key
+    sudo: true
+
+  - username: devops
+    groups:
+      - docker
+    ssh_public_keys:
+      - "ssh-ed25519 AAAA... devops"  # replace with a real public key
+    sudo: false
+
+# Accounts are created with a locked password, so sudo has to be passwordless
+# unless you give the user a vaulted password_hash.
+bastion_sudo_nopasswd_default: true
+
+# Additional groups to create before users are assigned to them.
+bastion_groups: []
+
+bastion_user_shell: /bin/bash
+bastion_user_home_mode: "0750"
+
+# -----------------------------------------------------------------------------
+# SSH
+# -----------------------------------------------------------------------------
+bastion_ssh_port: 22
+
+# Addresses sshd listens on. Empty means all addresses.
+bastion_ssh_listen_addresses: []
+
+# Only bastion_users plus the accounts below may log in (AllowUsers).
+bastion_ssh_restrict_users: true
+
+# Accounts not managed by bastion_users that must keep SSH access. "ubuntu" is
+# the default cloud image account used for the first run. Once you have switched
+# ansible_user to one of your own sudo users, remove it from this list.
+bastion_ssh_extra_allowed_users:
+  - ubuntu
+
+# Authentication limits
+bastion_ssh_max_auth_tries: 3
+bastion_ssh_login_grace_time: 30
+bastion_ssh_max_sessions: 10
+bastion_ssh_max_startups: "10:30:60"
+bastion_ssh_client_alive_interval: 300
+bastion_ssh_client_alive_count_max: 2
+
+# Forwarding. "local" permits ProxyJump and ssh -L (what a bastion is for) but
+# not remote forwarding. Use "no" to forbid both.
+bastion_ssh_allow_tcp_forwarding: "local"
+bastion_ssh_allow_agent_forwarding: false
+
+# -----------------------------------------------------------------------------
+# Firewall
+# -----------------------------------------------------------------------------
+# The only sources that may reach SSH. Must include the address you run Ansible
+# from, as seen by the bastion; the playbook refuses to continue otherwise.
+bastion_ssh_allowed_ips:
+  - "192.168.1.0/24"
+  - "10.10.0.15/32"
+
+# Remove pre-existing rules such as "ufw allow OpenSSH" that would open the SSH
+# port to everyone.
+bastion_firewall_purge_open_ssh_rules: true
+
+# UFW log level: off, low, medium, high or full
+bastion_firewall_logging: "low"
+
+# -----------------------------------------------------------------------------
+# Docker
+# -----------------------------------------------------------------------------
+# "latest" or an exact release, e.g. "29.1.3" / "2.40.3"
+bastion_docker_version: latest
+bastion_docker_compose_version: latest
+
+bastion_docker_repository_url: https://download.docker.com/linux/ubuntu
+
+# Contents of /etc/docker/daemon.json. Published container ports bypass UFW, so
+# they are bound to loopback unless a container explicitly asks for 0.0.0.0.
+bastion_docker_daemon_options:
+  live-restore: true
+  log-driver: json-file
+  log-opts:
+    max-size: 10m
+    max-file: "3"
+  ip: 127.0.0.1
+  default-network-opts:
+    bridge:
+      com.docker.network.bridge.host_binding_ipv4: 127.0.0.1
+
+# -----------------------------------------------------------------------------
+# Command line tools
+# -----------------------------------------------------------------------------
+# Remove an entry to skip installing that tool.
+bastion_kubernetes_tools:
+  - kubectl
+  - helm
+  - helmfile
+  - cilium
+  - argocd
+  - k9s
+  - stern
+  - kubectx
+  - kubens
+
+bastion_devops_tools:
+  - jq
+  - yq
+  - sops
+  - age
+
+# "latest" or an exact release such as "1.38.0" (a leading "v" is accepted).
+bastion_kubectl_version: latest  # keep within one minor version of your clusters
+bastion_helm_version: latest
+bastion_helmfile_version: latest
+bastion_cilium_version: latest
+bastion_argocd_version: latest  # ideally the same minor version as your Argo CD server
+bastion_k9s_version: latest
+bastion_stern_version: latest
+bastion_kubectx_version: latest
+bastion_kubens_version: latest
+bastion_jq_version: latest
+bastion_yq_version: latest
+bastion_sops_version: latest
+bastion_age_version: latest
+
+# Installed from the Ubuntu archive. "latest" or an exact APT package version as
+# shown by "apt list --all-versions <package>".
+bastion_git_version: latest
+bastion_tmux_version: latest
+bastion_bash_version: latest
+
+# Optional SHA-256 pins, keyed by tool name. A pinned checksum replaces the one
+# published with the release. Only meaningful with a pinned version. Example:
+#   bastion_tool_checksums:
+#     kubectl: "<64 hex characters>"
+bastion_tool_checksums: {}
+
+# Tools are unpacked to <tools_dir>/<tool>/<version>/ and linked into <bin_dir>.
+bastion_tools_dir: /opt/bastion-tools
+bastion_bin_dir: /usr/local/bin
+
+# Download locations. Override to use an internal mirror.
+bastion_github_url: https://github.com
+bastion_github_api_url: https://api.github.com
+bastion_kubernetes_release_url: https://dl.k8s.io
+bastion_helm_release_url: https://get.helm.sh
+
+# -----------------------------------------------------------------------------
+# Terminal
+# -----------------------------------------------------------------------------
+bastion_tmux_history_limit: 50000
+bastion_tmux_mouse: true
+
+# -----------------------------------------------------------------------------
+# Kubeconfigs
+#
+# src        required  file on the control node; relative paths start at the
+#                      repository root. Vault-encrypted files are decrypted.
+# dest       required  absolute path on the bastion
+# owner      required  existing user
+# group      optional  defaults to the owner
+# mode       optional  "0600" (default) or "0400"
+# overwrite  optional  defaults to bastion_kubeconfig_overwrite
+# -----------------------------------------------------------------------------
+bastion_kubeconfigs: []
+# bastion_kubeconfigs:
+#   - src: "./files/kubeconfigs/production.yaml"
+#     dest: "/home/admin/.kube/config"
+#     owner: "admin"
+#     group: "admin"
+#     mode: "0600"
+
+# false: a kubeconfig that already exists on the bastion is never modified.
+# true:  existing files are replaced; the previous version is kept as a backup.
+bastion_kubeconfig_overwrite: false

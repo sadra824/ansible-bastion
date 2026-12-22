@@ -1,0 +1,66 @@
+---
+# Undoes configure.yml in reverse order. Every step only runs if the matching
+# change was actually made.
+#
+# SSH is restarted directly instead of through the handler: when a handler fails
+# while handlers are being flushed, Ansible does not run it again in "rescue".
+- name: Restore the previous hardening drop-in
+  ansible.builtin.copy:
+    src: "{{ ssh_hardening.backup_file }}"
+    dest: "{{ ssh_dropin }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0600"
+  when: ssh_hardening.backup_file is defined
+
+- name: Remove the hardening drop-in if it did not exist before
+  ansible.builtin.file:
+    path: "{{ ssh_dropin }}"
+    state: absent
+  when: ssh_hardening is defined and ssh_hardening is changed and ssh_hardening.backup_file is not defined
+
+- name: Restore directives in other files
+  ansible.builtin.copy:
+    src: "{{ item.backup_file }}"
+    dest: "{{ item.item }}"
+    remote_src: true
+    mode: preserve
+  loop: "{{ (ssh_conflicts | default({})).results | default([]) | selectattr('backup_file', 'defined') }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Restore the main configuration
+  ansible.builtin.copy:
+    src: "{{ ssh_include.backup }}"
+    dest: "{{ ssh_main_config }}"
+    remote_src: true
+    mode: preserve
+  when: (ssh_include | default({})).backup | default('') | length > 0
+
+- name: Restart SSH with the previous configuration
+  ansible.builtin.import_tasks: restart.yml
+
+- name: Check that the previous configuration accepts logins
+  ansible.builtin.wait_for_connection:
+    timeout: 20
+    connect_timeout: 5
+    sleep: 2
+  vars:
+    ansible_ssh_args: "-o ControlMaster=no -o ControlPath=none"
+  register: ssh_rollback_login
+  failed_when: false
+  when: ssh_over_network
+
+- name: Report the failure
+  ansible.builtin.fail:
+    msg: >-
+      The new SSH configuration failed at "{{ ansible_failed_task.name | default('unknown task') }}".
+      The previous configuration has been restored. {{ ssh_rollback_state }}
+      Reason for the failure: {{ ansible_failed_result.msg | default('see the output above') }}
+  vars:
+    ssh_rollback_error: "{{ ssh_rollback_login.msg | default('') }}"
+    ssh_rollback_state: >-
+      {{ 'New logins work as before.' if ssh_rollback_error | length == 0 else
+         'WARNING: a new SSH login still fails (' ~ ssh_rollback_error ~ '). Keep existing sessions open and
+         check the firewall and "systemctl status ssh.socket ssh.service".' }}

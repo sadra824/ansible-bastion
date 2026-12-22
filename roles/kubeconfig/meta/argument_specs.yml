@@ -1,0 +1,31 @@
+---
+argument_specs:
+  main:
+    short_description: Deploy user-provided kubeconfig files
+    options:
+      bastion_kubeconfigs:
+        type: list
+        elements: dict
+        options:
+          src:
+            description: File on the control node.
+            type: str
+            required: true
+          dest:
+            description: Absolute path on the bastion.
+            type: path
+            required: true
+          owner:
+            type: str
+            required: true
+          group:
+            description: Defaults to the owner.
+            type: str
+          mode:
+            type: str
+            choices: ["0600", "0400"]
+          overwrite:
+            description: Defaults to bastion_kubeconfig_overwrite.
+            type: bool
+      bastion_kubeconfig_overwrite:
+        type: bool

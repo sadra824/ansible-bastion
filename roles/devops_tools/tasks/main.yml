@@ -1,0 +1,14 @@
+---
+- name: Install Git
+  ansible.builtin.apt:
+    name: "git{{ '' if bastion_git_version == 'latest' else '=' ~ bastion_git_version }}"
+    state: "{{ 'latest' if bastion_upgrade_tools | bool and bastion_git_version == 'latest' else 'present' }}"
+    allow_downgrade: true
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install DevOps utilities
+  ansible.builtin.import_role:
+    name: binary_tools
+  vars:
+    binary_tools_catalog: "{{ devops_tools_catalog | selectattr('name', 'in', bastion_devops_tools) | list }}"

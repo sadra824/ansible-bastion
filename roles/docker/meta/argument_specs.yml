@@ -1,0 +1,15 @@
+---
+argument_specs:
+  main:
+    short_description: Install Docker Engine from Docker's APT repository
+    options:
+      bastion_docker_version:
+        type: str
+      bastion_docker_compose_version:
+        type: str
+      bastion_upgrade_tools:
+        type: bool
+      bastion_docker_repository_url:
+        type: str
+      bastion_docker_daemon_options:
+        type: dict

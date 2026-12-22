@@ -1,0 +1,7 @@
+---
+# Packages the other roles rely on.
+bastion_common_packages:
+  - acl
+  - ca-certificates
+  - curl
+  - gnupg

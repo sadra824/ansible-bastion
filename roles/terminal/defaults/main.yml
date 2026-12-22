@@ -1,0 +1,8 @@
+---
+# "latest" or an exact APT package version.
+bastion_tmux_version: latest
+bastion_bash_version: latest
+bastion_upgrade_tools: false
+
+bastion_tmux_history_limit: 50000
+bastion_tmux_mouse: true

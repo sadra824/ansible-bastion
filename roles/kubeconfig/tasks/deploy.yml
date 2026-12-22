@@ -1,0 +1,94 @@
+---
+# Clusters are never contacted. Contents are never shown: "diff: false" keeps
+# credentials out of --diff output.
+- name: Look for the source file on the control node
+  ansible.builtin.stat:
+    path: "{{ kubeconfig_src }}"
+  delegate_to: localhost
+  become: false
+  register: kubeconfig_source
+  vars: &kubeconfig_vars
+    kubeconfig_src: >-
+      {{ kubeconfig_item.src if kubeconfig_item.src is match('[/~]')
+         else (kubeconfig_base_dir ~ '/' ~ kubeconfig_item.src) | normpath }}
+    kubeconfig_group: "{{ kubeconfig_item.group | default(kubeconfig_item.owner, true) }}"
+    kubeconfig_mode: "{{ kubeconfig_item.mode | default('0600', true) }}"
+    kubeconfig_overwrite: "{{ kubeconfig_item.overwrite | default(bastion_kubeconfig_overwrite) | bool }}"
+
+- name: Check the source file
+  ansible.builtin.assert:
+    that:
+      - kubeconfig_source.stat.exists
+      - kubeconfig_source.stat.isreg | default(false)
+      - kubeconfig_item.dest is match('/')
+    fail_msg: >-
+      Cannot deploy "{{ kubeconfig_item.src }}" to "{{ kubeconfig_item.dest }}". The
+      source must be an existing file on the control node (looked for
+      {{ kubeconfig_src }}) and the destination an absolute path.
+    quiet: true
+  vars: *kubeconfig_vars
+
+- name: "Look up the owner {{ kubeconfig_item.owner }}"
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ kubeconfig_item.owner }}"
+    fail_key: "{{ not ansible_check_mode }}"
+
+- name: Look at the destination
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ kubeconfig_item.dest }}"
+    - "{{ kubeconfig_item.dest | dirname }}"
+  register: kubeconfig_target
+
+# The owner may not exist yet when a new host is provisioned in check mode.
+- name: "Deploy {{ kubeconfig_item.dest }}"
+  when: ansible_facts['getent_passwd'][kubeconfig_item.owner] | default(none, true) is not none
+  vars:
+    <<: *kubeconfig_vars
+    kubeconfig_exists: "{{ kubeconfig_target.results[0].stat.exists }}"
+    kubeconfig_dir_exists: "{{ kubeconfig_target.results[1].stat.exists }}"
+  block:
+    # Only when missing: the permissions of an existing directory are not ours.
+    - name: "Create {{ kubeconfig_item.dest | dirname }}"
+      ansible.builtin.file:
+        path: "{{ kubeconfig_item.dest | dirname }}"
+        state: directory
+        owner: "{{ kubeconfig_item.owner }}"
+        group: "{{ kubeconfig_group }}"
+        mode: "0700"
+      when: not kubeconfig_dir_exists
+
+    - name: "Copy {{ kubeconfig_item.src | basename }}"
+      ansible.builtin.copy:
+        src: "{{ kubeconfig_src }}"
+        dest: "{{ kubeconfig_item.dest }}"
+        owner: "{{ kubeconfig_item.owner }}"
+        group: "{{ kubeconfig_group }}"
+        mode: "{{ kubeconfig_mode }}"
+        force: "{{ kubeconfig_overwrite }}"
+        backup: "{{ kubeconfig_overwrite }}"
+      diff: false
+      when:
+        - not kubeconfig_exists or kubeconfig_overwrite
+        - not ansible_check_mode or kubeconfig_dir_exists
+
+    - name: "Enforce ownership and permissions of {{ kubeconfig_item.dest }}"
+      ansible.builtin.file:
+        path: "{{ kubeconfig_item.dest }}"
+        state: file
+        owner: "{{ kubeconfig_item.owner }}"
+        group: "{{ kubeconfig_group }}"
+        mode: "{{ kubeconfig_mode }}"
+      when: kubeconfig_exists
+
+    - name: Report a kubeconfig that was left alone
+      ansible.builtin.debug:
+        msg: >-
+          {{ kubeconfig_item.dest }} already exists with different contents and was
+          not changed. Set overwrite: true on the entry to replace it.
+      when:
+        - kubeconfig_exists
+        - not kubeconfig_overwrite
+        - kubeconfig_target.results[0].stat.checksum | default('') != kubeconfig_source.stat.checksum

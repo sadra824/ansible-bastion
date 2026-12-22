@@ -1,0 +1,27 @@
+---
+# Ubuntu 24.04 starts sshd through ssh.socket. systemd owns the listening port
+# and derives it from sshd_config with a generator that runs on daemon-reload.
+# Stopping ssh.service only ends the listener process: open sessions, including
+# Ansible's own connection, continue (KillMode=process).
+- name: Reload systemd
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Stop the running sshd listener
+  ansible.builtin.systemd_service:
+    name: ssh.service
+    state: stopped
+  when: ssh_uses_socket
+
+- name: Restart the SSH socket
+  ansible.builtin.systemd_service:
+    name: ssh.socket
+    state: restarted
+  when: ssh_uses_socket
+
+# Hosts where socket activation has been switched off.
+- name: Restart the SSH service
+  ansible.builtin.systemd_service:
+    name: ssh.service
+    state: restarted
+  when: not ssh_uses_socket

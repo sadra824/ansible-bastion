@@ -1,0 +1,84 @@
+---
+- name: "Find the installed version of {{ binary_tools_item.name }}"
+  ansible.builtin.stat:
+    path: "{{ bastion_bin_dir }}/{{ binary_tools_item.binaries[0].name }}"
+  register: binary_tools_link
+
+- name: "Read the wanted version of {{ binary_tools_item.name }}"
+  ansible.builtin.set_fact:
+    binary_tools_version: >-
+      {{ binary_tools_installed if binary_tools_item.version == 'latest' and not bastion_upgrade_tools | bool
+         else binary_tools_item.version | regex_replace('^(latest$|v)', '') }}
+  vars:
+    # The version is the directory the link points into; empty if not installed
+    # by this role.
+    binary_tools_prefix: "{{ bastion_tools_dir }}/{{ binary_tools_item.name }}/"
+    binary_tools_target: "{{ binary_tools_link.stat.lnk_target | default('') }}"
+    binary_tools_installed: >-
+      {{ binary_tools_target | dirname | basename if binary_tools_target.startswith(binary_tools_prefix) else '' }}
+
+- name: "Look up the latest version of {{ binary_tools_item.name }}"
+  when: binary_tools_version | length == 0
+  block:
+    - name: "Query the latest release of {{ binary_tools_item.name }}"
+      ansible.builtin.uri:
+        url: "{{ binary_tools_item.latest_url }}"
+        method: "{{ 'HEAD' if binary_tools_by_redirect else 'GET' }}"
+        follow_redirects: "{{ 'none' if binary_tools_by_redirect else 'safe' }}"
+        status_code: "{{ [301, 302, 303, 307, 308] if binary_tools_by_redirect else [200] }}"
+        return_content: "{{ not binary_tools_by_redirect }}"
+      vars:
+        binary_tools_by_redirect: "{{ binary_tools_item.latest_format | default('redirect') == 'redirect' }}"
+      register: binary_tools_latest
+      until: binary_tools_latest is succeeded
+      retries: 3
+      delay: 5
+      check_mode: false
+
+    # Tags look like "v1.2.3" or "jq-1.8.2".
+    - name: "Use the latest version of {{ binary_tools_item.name }}"
+      ansible.builtin.set_fact:
+        binary_tools_version: >-
+          {{ (binary_tools_latest.location | default(binary_tools_latest.content, true) | trim | basename)
+             | regex_replace('^\D*', '') }}
+
+- name: "Check the version of {{ binary_tools_item.name }}"
+  ansible.builtin.assert:
+    that: binary_tools_version is match('^\d+\.\d+(\.\d+)?([-+.][0-9A-Za-z.-]+)?$')
+    fail_msg: "Could not determine the version of {{ binary_tools_item.name }} (got '{{ binary_tools_version }}')."
+    quiet: true
+
+- name: "Look for {{ binary_tools_item.name ~ ' ' ~ binary_tools_version }}"
+  ansible.builtin.stat:
+    path: "{{ bastion_tools_dir }}/{{ binary_tools_item.name }}/{{ binary_tools_version }}/{{ item.name }}"
+  loop: "{{ binary_tools_item.binaries }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: binary_tools_files
+
+- name: "Download {{ binary_tools_item.name ~ ' ' ~ binary_tools_version }}"
+  ansible.builtin.include_tasks: download.yml
+  when:
+    - binary_tools_files.results | rejectattr('stat.exists') | length > 0
+    - not ansible_check_mode
+
+# Switching the link is what installs, upgrades or downgrades a tool. "force"
+# replaces a manually installed binary, and lets check mode report the change
+# although the target has not been downloaded.
+- name: "Activate {{ binary_tools_item.name ~ ' ' ~ binary_tools_version }}"
+  ansible.builtin.file:
+    src: "{{ bastion_tools_dir }}/{{ binary_tools_item.name }}/{{ binary_tools_version }}/{{ item.name }}"
+    dest: "{{ bastion_bin_dir }}/{{ item.name }}"
+    state: link
+    force: true
+  loop: "{{ binary_tools_item.binaries }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: "Activate Bash completion for {{ binary_tools_item.name }}"
+  ansible.builtin.file:
+    src: "{{ bastion_tools_dir }}/{{ binary_tools_item.name }}/{{ binary_tools_version }}/completion.bash"
+    dest: "{{ binary_tools_completion_dir }}/{{ binary_tools_item.name }}"
+    state: link
+    force: true
+  when: binary_tools_item.completion_args is defined

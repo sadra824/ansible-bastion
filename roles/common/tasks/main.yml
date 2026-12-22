@@ -1,0 +1,23 @@
+---
+- name: Check that the control node and target platform are supported
+  ansible.builtin.assert:
+    that:
+      - ansible_version.full is version('2.19', '>=')
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_version'] == '24.04'
+      - ansible_facts['architecture'] in ['x86_64', 'aarch64']
+      - ansible_facts['service_mgr'] == 'systemd'
+    fail_msg: >-
+      Unsupported platform: this repository needs ansible-core 2.19+ and a
+      systemd-based Ubuntu 24.04 host on amd64 or arm64. Found ansible-core
+      {{ ansible_version.full }}, {{ ansible_facts['distribution'] }}
+      {{ ansible_facts['distribution_version'] }} on {{ ansible_facts['architecture'] }}.
+    quiet: true
+  tags: [always]
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ bastion_common_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600

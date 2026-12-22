@@ -1,0 +1,7 @@
+{{ ansible_managed | comment }}
+Types: deb
+URIs: {{ bastion_docker_repository_url }}
+Suites: {{ ansible_facts['distribution_release'] }}
+Components: stable
+Architectures: {{ docker_architecture }}
+Signed-By: /etc/apt/keyrings/docker.asc

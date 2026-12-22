@@ -1,0 +1,21 @@
+---
+argument_specs:
+  main:
+    short_description: Install Kubernetes and GitOps command line tools
+    options:
+      bastion_kubernetes_tools:
+        description: Tools to install.
+        type: list
+        elements: str
+        choices: [kubectl, helm, helmfile, cilium, argocd, k9s, stern, kubectx, kubens]
+      bastion_kubectl_version: &version
+        description: Exact version, or "latest".
+        type: str
+      bastion_helm_version: *version
+      bastion_helmfile_version: *version
+      bastion_cilium_version: *version
+      bastion_argocd_version: *version
+      bastion_k9s_version: *version
+      bastion_stern_version: *version
+      bastion_kubectx_version: *version
+      bastion_kubens_version: *version

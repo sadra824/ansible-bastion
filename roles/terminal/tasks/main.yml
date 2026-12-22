@@ -1,0 +1,30 @@
+---
+- name: Install terminal packages
+  ansible.builtin.apt:
+    name: "{{ item.name }}{{ '' if item.version == 'latest' else '=' ~ item.version }}"
+    state: "{{ 'latest' if bastion_upgrade_tools | bool and item.version == 'latest' else 'present' }}"
+    allow_downgrade: true
+    update_cache: true
+    cache_valid_time: 3600
+  loop:
+    - {name: bash, version: "{{ bastion_bash_version }}"}
+    - {name: bash-completion, version: latest}
+    - {name: tmux, version: "{{ bastion_tmux_version }}"}
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Configure tmux defaults
+  ansible.builtin.template:
+    src: tmux.conf.j2
+    dest: /etc/tmux.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configure Bash defaults
+  ansible.builtin.template:
+    src: bastion.sh.j2
+    dest: /etc/profile.d/bastion.sh
+    owner: root
+    group: root
+    mode: "0644"

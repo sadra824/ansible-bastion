@@ -1,0 +1,23 @@
+---
+# Tools to install. Names must exist in vars/main.yml.
+bastion_kubernetes_tools:
+  - kubectl
+  - helm
+  - helmfile
+  - cilium
+  - argocd
+  - k9s
+  - stern
+  - kubectx
+  - kubens
+
+# "latest" or an exact release such as "1.38.0".
+bastion_kubectl_version: latest
+bastion_helm_version: latest
+bastion_helmfile_version: latest
+bastion_cilium_version: latest
+bastion_argocd_version: latest
+bastion_k9s_version: latest
+bastion_stern_version: latest
+bastion_kubectx_version: latest
+bastion_kubens_version: latest

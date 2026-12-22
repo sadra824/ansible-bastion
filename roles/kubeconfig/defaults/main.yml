@@ -1,0 +1,6 @@
+---
+# Schema: see meta/argument_specs.yml.
+bastion_kubeconfigs: []
+
+# Replace kubeconfigs that already exist on the bastion. Can also be set per file.
+bastion_kubeconfig_overwrite: false

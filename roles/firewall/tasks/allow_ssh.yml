@@ -1,0 +1,27 @@
+---
+# Missing in check mode on a new host, or when only the ssh role is run.
+- name: Check whether UFW is installed
+  ansible.builtin.stat:
+    path: /usr/sbin/ufw
+  register: firewall_ufw_binary
+
+- name: Find the current sshd port
+  ansible.builtin.import_tasks: sshd_ports.yml
+
+# While the port is being changed, the old one stays open as well: the port in
+# sshd's configuration and the one this connection uses.
+- name: Allow SSH from trusted sources
+  community.general.ufw:
+    rule: allow
+    direction: in
+    proto: tcp
+    from_ip: "{{ item.0 }}"
+    to_port: "{{ item.1 | string }}"
+    comment: "{{ firewall_ssh_rule_marker }} {{ item.0 }} port {{ item.1 }}"
+  loop: "{{ bastion_ssh_allowed_ips | product(firewall_open_ports) | list }}"
+  loop_control:
+    label: "{{ item.0 }} -> {{ item.1 }}/tcp"
+  vars:
+    firewall_connection_port: "{{ (ansible_facts['env']['SSH_CONNECTION'] | default('')).split()[3:] | map('int') | list }}"
+    firewall_open_ports: "{{ ([bastion_ssh_port | int] + firewall_sshd_ports + firewall_connection_port) | unique }}"
+  when: firewall_ufw_binary.stat.exists

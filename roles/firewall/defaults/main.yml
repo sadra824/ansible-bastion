@@ -1,0 +1,12 @@
+---
+# Shared with the ssh role: the firewall always follows the SSH port.
+bastion_ssh_port: 22
+
+# IP addresses or CIDR ranges allowed to reach SSH. Must not be empty.
+bastion_ssh_allowed_ips: []
+
+# Remove rules that open the SSH port to everyone, e.g. "ufw allow OpenSSH".
+bastion_firewall_purge_open_ssh_rules: true
+
+# off, low, medium, high or full
+bastion_firewall_logging: "low"

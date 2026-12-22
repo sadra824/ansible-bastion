@@ -1,0 +1,25 @@
+---
+# Groups that grant root through Ubuntu's stock /etc/sudoers.
+users_privileged_groups: [root, sudo, admin, wheel]
+
+# Matches a public key, optionally preceded by authorized_keys options.
+users_public_key_regex: >-
+  ^(\S.*\s)?(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)
+  AAAA[A-Za-z0-9+/]{60,}={0,3}(\s.*)?$
+
+users_requested_groups: >-
+  {{ bastion_users | map(attribute='groups', default=[]) | flatten | unique }}
+
+# bastion_users without password hashes. Loops use this list so that hashes never
+# show up in task output, not even with -v or when a task fails.
+users_public_view: >-
+  {{ bastion_users | map('dict2items') | map('rejectattr', 'key', 'equalto', 'password_hash')
+     | map('list') | map('items2dict') | list }}
+users_sudoers: "{{ users_public_view | selectattr('sudo', 'defined') | selectattr('sudo') | list }}"
+
+# Sudo users who would be asked for a password that does not exist.
+users_sudo_without_password: >-
+  {{ ((users_sudoers | rejectattr('sudo_nopasswd', 'defined') | map(attribute='username') | list
+      if not bastion_sudo_nopasswd_default | bool else [])
+     + (users_sudoers | selectattr('sudo_nopasswd', 'defined') | rejectattr('sudo_nopasswd') | map(attribute='username') | list))
+     | difference(bastion_users | selectattr('password_hash', 'defined') | map(attribute='username') | list) }}

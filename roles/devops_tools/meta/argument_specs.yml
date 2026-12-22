@@ -1,0 +1,19 @@
+---
+argument_specs:
+  main:
+    short_description: Install DevOps utilities
+    options:
+      bastion_devops_tools:
+        description: Tools to install as release binaries.
+        type: list
+        elements: str
+        choices: [jq, yq, sops, age]
+      bastion_jq_version: &version
+        description: Exact version, or "latest".
+        type: str
+      bastion_yq_version: *version
+      bastion_sops_version: *version
+      bastion_age_version: *version
+      bastion_git_version: *version
+      bastion_upgrade_tools:
+        type: bool

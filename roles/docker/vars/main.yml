@@ -1,0 +1,28 @@
+---
+docker_architecture: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_facts['architecture']] }}"
+
+# Distribution packages that conflict with Docker's own, as listed in
+# https://docs.docker.com/engine/install/ubuntu/#uninstall-old-versions
+docker_conflicting_packages:
+  - docker.io
+  - docker-compose
+  - docker-compose-v2
+  - docker-doc
+  - docker-buildx
+  - podman-docker
+  - containerd
+  - runc
+
+docker_engine_pin: "{{ '' if bastion_docker_version == 'latest' else '=5:' ~ bastion_docker_version ~ '-*' }}"
+docker_compose_pin: "{{ '' if bastion_docker_compose_version == 'latest' else '=' ~ bastion_docker_compose_version ~ '-*' }}"
+
+docker_unpinned_packages: >-
+  {{ ['containerd.io', 'docker-buildx-plugin']
+     + (['docker-ce', 'docker-ce-cli'] if bastion_docker_version == 'latest' else [])
+     + (['docker-compose-plugin'] if bastion_docker_compose_version == 'latest' else []) }}
+docker_packages:
+  - "docker-ce{{ docker_engine_pin }}"
+  - "docker-ce-cli{{ docker_engine_pin }}"
+  - containerd.io
+  - docker-buildx-plugin
+  - "docker-compose-plugin{{ docker_compose_pin }}"
